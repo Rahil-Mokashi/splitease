@@ -24,6 +24,12 @@ public class ExactSplit extends SplitStrategy {
             if (v == null || v.signum() < 0) {
                 throw ApiException.badRequest("Enter a valid amount for every participant");
             }
+            if (Money.hasMoreThanTwoDecimals(v)) {
+                throw ApiException.badRequest("Exact amounts can have at most 2 decimal places");
+            }
+            if (v.compareTo(Money.toRupees(totalPaise)) > 0) {
+                throw ApiException.badRequest("One person's amount is larger than the whole bill");
+            }
             long paise = Money.toPaise(v);
             result.put(p.getUserId(), paise);
             sum += paise;

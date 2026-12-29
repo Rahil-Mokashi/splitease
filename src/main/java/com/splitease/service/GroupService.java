@@ -7,6 +7,7 @@ import com.splitease.exception.ApiException;
 import com.splitease.model.Group;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 /** Business rules for groups and their members. */
@@ -35,6 +36,9 @@ public class GroupService {
         if (name.length() < 2 || name.length() > 100) {
             throw ApiException.badRequest("Group name must be 2 to 100 characters");
         }
+        if (req.getMemberIds() == null || req.getMemberIds().stream().anyMatch(Objects::isNull)) {
+            throw ApiException.badRequest("A group needs at least 2 members");
+        }
         Set<Integer> ids = new LinkedHashSet<>(req.getMemberIds());    // removes duplicates
         if (ids.size() < 2) {
             throw ApiException.badRequest("A group needs at least 2 members");
@@ -45,6 +49,9 @@ public class GroupService {
             }
         }
         String desc = UserService.trim(req.getDescription());
+        if (desc.length() > 255) {
+            throw ApiException.badRequest("Group description can have at most 255 characters");
+        }
         int groupId = groupDAO.insert(name, desc.isEmpty() ? null : desc, List.copyOf(ids));
         return getGroup(groupId);
     }

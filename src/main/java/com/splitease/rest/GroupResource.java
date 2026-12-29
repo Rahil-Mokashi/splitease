@@ -3,6 +3,7 @@ package com.splitease.rest;
 import com.splitease.dto.ExpenseRequest;
 import com.splitease.dto.GroupRequest;
 import com.splitease.dto.MemberRequest;
+import com.splitease.exception.ApiException;
 import com.splitease.model.Expense;
 import com.splitease.model.Group;
 import com.splitease.model.Settlement;
@@ -60,6 +61,9 @@ public class GroupResource {
     @POST
     @Path("{id}/members")
     public Group addMember(@PathParam("id") int id, MemberRequest req) {
+        if (req == null) {
+            throw ApiException.badRequest("Request body is missing");
+        }
         return groups.addMember(id, req.getUserId());
     }
 

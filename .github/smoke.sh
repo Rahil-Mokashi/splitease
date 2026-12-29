@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Checks a running SplitEase (GlassFish + MySQL, sample data loaded) through its REST API.
+# WARNING: it adds and deletes rows. Use it only on a throw-away database.
+set -euo pipefail
+BASE="${1:-http://localhost:8080/SplitEase}"
+API="$BASE/api"
+OUT="$(mktemp)"
+
+# call METHOD PATH EXPECTED_STATUS [JSON]   -> body in $OUT
+call() {
+  local args=(-s -o "$OUT" -w '%{http_code}' -X "$1" -H 'Content-Type: application/json')
+  [ $# -ge 4 ] && args+=(--data-binary "$4")
+  local got; got="$(curl "${args[@]}" "$API$2")"
+  echo "$1 /SplitEase/api$2 -> $got"
+  [ "$got" = "$3" ] || { echo "expected $3, body:"; cat "$OUT"; exit 1; }
+}
+# want JQ_EXPRESSION : must be true for the last body
+want() { jq -e "$1" "$OUT" > /dev/null || { echo "failed check: $1"; cat "$OUT"; exit 1; }; echo "  ok: $1"; }
+
+echo "== pages and headers"
+curl -sf "$BASE/" | grep -q 'ng-app="splitEase"'
+curl -sfI "$BASE/" | grep -i '^content-security-policy'
+
+echo "== reading"
+call GET /stats 200;               want '.groups == 3 and .expenses == 12'
+call GET /groups/1/balances 200;   want '.simplifiedCount == 4 and (.balances | map(.net) | add | fabs) < 0.001'
+call GET /groups/1/export 200;     grep -q 'SETTLE UP' "$OUT"
+
+echo "== errors keep the right status and leak nothing"
+call GET  /groups/999 404;         want '.error == "Group 999 not found"'
+call GET  /nowhere 404;            want '.status == 404'
+call PUT  /stats 405;              want '.status == 405'
+call POST /groups/1/expenses 400 '{not json'
+call POST /groups/1/expenses 400 '{"description":"x","amount":10,"paidBy":1,"splitType":"EQUAL","participants":[null]}'
+call POST /groups/1/settlements 400 '{"fromUser":3,"toUser":2,"amount":0.001}'
+
+echo "== a 0% participant pays nothing"
+call POST /groups/1/expenses 200 '{"description":"smoke","amount":1.01,"paidBy":1,"splitType":"PERCENT","category":"Food","expenseDate":"2026-10-05","participants":[{"userId":3,"value":0},{"userId":1,"value":50},{"userId":2,"value":50}]}'
+want '[.shares[] | select(.userId == 3) | .amount] == [0]'
+ID="$(jq .id "$OUT")"
+call DELETE "/expenses/$ID" 204
+call DELETE "/expenses/$ID" 404
+echo "Smoke test passed"

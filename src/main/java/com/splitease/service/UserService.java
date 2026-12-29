@@ -37,7 +37,7 @@ public class UserService {
         if (name.length() < 2 || name.length() > 80) {
             throw ApiException.badRequest("Name must be 2 to 80 characters");
         }
-        if (!EMAIL.matcher(email).matches()) {
+        if (email.length() > 120 || !EMAIL.matcher(email).matches()) {
             throw ApiException.badRequest("Enter a valid e-mail address");
         }
         if (!phone.isEmpty() && !PHONE.matcher(phone).matches()) {

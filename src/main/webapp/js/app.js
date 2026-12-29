@@ -218,10 +218,15 @@
             } else if ($scope.ex.splitType === 'PERCENT') {
                 var pct = 0, assigned = 0;
                 on.forEach(function (p) { pct += Number(p.value) || 0; });
-                var shares = on.map(function (p) { var s = Math.floor(total * (Number(p.value) || 0) / 100); assigned += s; return s; });
+                var shares = on.map(function (p) { var s = Math.floor(total * (Number(p.value) || 0) / 100 + 1e-7); assigned += s; return s; });
                 var left = total - assigned;
-                on.forEach(function (p, i) { p.share = (shares[i] + (i < left ? 1 : 0)) / 100; });
-                pct = Math.round(pct * 100) / 100;
+                // left-over paise go only to people whose percentage is above 0, as on the server
+                on.forEach(function (p, i) {
+                    var extra = Number(p.value) > 0 && left > 0 ? 1 : 0;
+                    left -= extra;
+                    p.share = (shares[i] + extra) / 100;
+                });
+                pct = Math.round(pct * 10000) / 10000;
                 ok = ok && pct === 100;
                 msg = ok ? 'Percentages total 100%' : 'Percentages total ' + pct + '% (need 100%)';
             }

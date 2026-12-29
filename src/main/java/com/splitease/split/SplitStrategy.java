@@ -2,6 +2,7 @@ package com.splitease.split;
 
 import com.splitease.dto.ParticipantInput;
 import com.splitease.exception.ApiException;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -32,6 +33,9 @@ public abstract class SplitStrategy {
         }
         Set<Integer> seen = new HashSet<>();
         for (ParticipantInput p : participants) {
+            if (p == null) {
+                throw ApiException.badRequest("A participant entry is empty");
+            }
             if (!seen.add(p.getUserId())) {
                 throw ApiException.badRequest("A participant appears twice in the split");
             }
@@ -57,6 +61,14 @@ public abstract class SplitStrategy {
      */
     protected static Map<Integer, Long> distribute(long totalPaise, List<ParticipantInput> participants,
                                                    long[] baseShares) {
+        boolean[] everyone = new boolean[participants.size()];
+        Arrays.fill(everyone, true);
+        return distribute(totalPaise, participants, baseShares, everyone);
+    }
+
+    /** Same, but only participants marked in canTakeExtra may receive a left-over paisa. */
+    protected static Map<Integer, Long> distribute(long totalPaise, List<ParticipantInput> participants,
+                                                   long[] baseShares, boolean[] canTakeExtra) {
         long assigned = 0;
         for (long b : baseShares) {
             assigned += b;
@@ -64,7 +76,11 @@ public abstract class SplitStrategy {
         long remainder = totalPaise - assigned;
         Map<Integer, Long> result = new LinkedHashMap<>();
         for (int i = 0; i < participants.size(); i++) {
-            long extra = (i < remainder) ? 1 : 0;
+            long extra = 0;
+            if (canTakeExtra[i] && remainder > 0) {
+                extra = 1;
+                remainder--;
+            }
             result.put(participants.get(i).getUserId(), baseShares[i] + extra);
         }
         return result;
