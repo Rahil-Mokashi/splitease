@@ -7,14 +7,16 @@ public class User {
     private String name;
     private String email;
     private String phone;
+    private String upiId;
 
     public User() { }
 
-    public User(int id, String name, String email, String phone) {
+    public User(int id, String name, String email, String phone, String upiId) {
         this.id = id;
         this.name = name;
         this.email = email;
         this.phone = phone;
+        this.upiId = upiId;
     }
 
     public int getId() { return id; }
@@ -28,4 +30,7 @@ public class User {
 
     public String getPhone() { return phone; }
     public void setPhone(String phone) { this.phone = phone; }
+
+    public String getUpiId() { return upiId; }
+    public void setUpiId(String upiId) { this.upiId = upiId; }
 }

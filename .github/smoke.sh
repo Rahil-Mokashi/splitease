@@ -55,4 +55,11 @@ call GET /groups/1/members/7/statement 404
 call PUT /expenses/99999 404 '{"description":"x","amount":1,"paidBy":1,"splitType":"EQUAL","participants":[{"userId":1}]}'
 call DELETE "/expenses/$ID" 204
 call DELETE "/expenses/$ID" 404
+
+echo "== UPI hand-off (a link only: nothing is opened or paid)"
+call PUT /users/2/upi 400 '{"upiId":"not an id"}'
+call PUT /users/2/upi 200 '{"upiId":"aditi.demo@example"}'; want '.upiId == "aditi.demo@example"'
+call GET /groups/1/balances 200
+want '[.payments[] | select(.toUser == 2) | .upiLink | startswith("upi://pay?pa=aditi.demo@example&pn=Aditi%20Kulkarni&am=")] | length > 0 and all'
+want '[.payments[] | select(.toUser == 3 or .toUser == 4 or .toUser == 5) | has("upiLink")] | any | not'
 echo "Smoke test passed"

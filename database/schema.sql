@@ -26,6 +26,7 @@ CREATE TABLE users (
     name        VARCHAR(80)  NOT NULL,
     email       VARCHAR(120) NOT NULL UNIQUE,
     phone       VARCHAR(15),
+    upi_id      VARCHAR(100),          -- optional, only used to pre-fill a UPI app
     created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 

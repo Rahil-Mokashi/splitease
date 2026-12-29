@@ -2,12 +2,12 @@
 -- Run AFTER schema.sql
 USE splitease;
 SET FOREIGN_KEY_CHECKS=0;
-INSERT INTO users (user_id, name, email, phone, created_at) VALUES (1,'Rahil Mokashi','rahil.m@example.com','9876543210','2026-10-05 23:54:05');
-INSERT INTO users (user_id, name, email, phone, created_at) VALUES (2,'Aditi Kulkarni','aditi.k@example.com','9823012345','2026-10-05 23:54:05');
-INSERT INTO users (user_id, name, email, phone, created_at) VALUES (3,'Omkar Patil','omkar.p@example.com','9890123456','2026-10-05 23:54:05');
-INSERT INTO users (user_id, name, email, phone, created_at) VALUES (4,'Sneha Joshi','sneha.j@example.com','9765432109','2026-10-05 23:54:05');
-INSERT INTO users (user_id, name, email, phone, created_at) VALUES (5,'Karan Mehta','karan.m@example.com','9822334455','2026-10-05 23:54:05');
-INSERT INTO users (user_id, name, email, phone, created_at) VALUES (6,'Priya Deshpande','priya.d@example.com','9011223344','2026-10-05 23:54:05');
+INSERT INTO users (user_id, name, email, phone, created_at) VALUES (1,'Rahil Mokashi','rahil.m@example.com',NULL,'2026-10-05 23:54:05');
+INSERT INTO users (user_id, name, email, phone, created_at) VALUES (2,'Aditi Kulkarni','aditi.k@example.com',NULL,'2026-10-05 23:54:05');
+INSERT INTO users (user_id, name, email, phone, created_at) VALUES (3,'Omkar Patil','omkar.p@example.com',NULL,'2026-10-05 23:54:05');
+INSERT INTO users (user_id, name, email, phone, created_at) VALUES (4,'Sneha Joshi','sneha.j@example.com',NULL,'2026-10-05 23:54:05');
+INSERT INTO users (user_id, name, email, phone, created_at) VALUES (5,'Karan Mehta','karan.m@example.com',NULL,'2026-10-05 23:54:05');
+INSERT INTO users (user_id, name, email, phone, created_at) VALUES (6,'Priya Deshpande','priya.d@example.com',NULL,'2026-10-05 23:54:05');
 INSERT INTO users (user_id, name, email, phone, created_at) VALUES (7,'Yash Shinde','yash.s@example.com',NULL,'2026-10-05 23:54:05');
 INSERT INTO expense_groups (group_id, name, description, created_at) VALUES (1,'Goa Trip 2026','4-day trip to North Goa after end-sem exams','2026-10-05 23:54:05');
 INSERT INTO expense_groups (group_id, name, description, created_at) VALUES (2,'Flat 4B, Wakad','Monthly rent, Wi-Fi and groceries for the flat','2026-10-05 23:54:05');
@@ -83,4 +83,7 @@ INSERT INTO expense_splits (split_id, expense_id, user_id, share_amount) VALUES 
 INSERT INTO expense_splits (split_id, expense_id, user_id, share_amount) VALUES (45,12,4,215.00);
 INSERT INTO expense_splits (split_id, expense_id, user_id, share_amount) VALUES (46,12,2,215.00);
 INSERT INTO settlements (settlement_id, group_id, from_user, to_user, amount, note, settled_at) VALUES (1,2,7,1,5000.00,'UPI transfer','2026-10-05 23:54:05');
+-- Made-up UPI IDs ("example" is not a real UPI handle)
+UPDATE users SET upi_id = 'rahil.demo@example' WHERE user_id = 1;
+UPDATE users SET upi_id = 'aditi.demo@example' WHERE user_id = 2;
 SET FOREIGN_KEY_CHECKS=1;

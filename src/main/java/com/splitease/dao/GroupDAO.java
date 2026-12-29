@@ -60,14 +60,14 @@ public class GroupDAO {
     }
 
     private List<User> findMembers(Connection con, int groupId) throws SQLException {
-        String sql = "SELECT u.user_id, u.name, u.email, u.phone FROM users u "
+        String sql = "SELECT " + UserDAO.columns(con) + " FROM users u "
                    + "JOIN group_members m ON m.user_id = u.user_id WHERE m.group_id = ? ORDER BY u.name";
         List<User> members = new ArrayList<>();
         try (PreparedStatement ps = con.prepareStatement(sql)) {
             ps.setInt(1, groupId);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
-                    members.add(new User(rs.getInt(1), rs.getString(2), rs.getString(3), rs.getString(4)));
+                    members.add(UserDAO.map(rs));
                 }
             }
         }

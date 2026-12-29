@@ -8,6 +8,7 @@ import com.splitease.dao.SettlementDAO;
 import com.splitease.exception.ApiException;
 import com.splitease.model.Balance;
 import com.splitease.model.Expense;
+import com.splitease.model.Group;
 import com.splitease.model.Payment;
 import com.splitease.model.Settlement;
 import com.splitease.model.SettleTrace;
@@ -37,10 +38,12 @@ public class BalanceService {
     private final GroupDAO groupDAO = new GroupDAO();
 
     public SettlementPlan buildPlan(int groupId) {
-        if (groupDAO.findById(groupId) == null) {
+        Group group = groupDAO.findById(groupId);
+        if (group == null) {
             throw ApiException.notFound("Group " + groupId + " not found");
         }
-        List<User> members = groupDAO.findMembers(groupId);
+        List<User> members = group.getMembers();
+        Map<Integer, String> upiIds = new HashMap<>();
         Map<Integer, Long> paid = expenseDAO.totalPaidByMember(groupId);
         Map<Integer, Long> owed = expenseDAO.totalOwedByMember(groupId);
         Map<Integer, Long> sent = settlementDAO.totalSentByMember(groupId);
@@ -56,12 +59,17 @@ public class BalanceService {
             long n = p - o + sent.getOrDefault(id, 0L) - received.getOrDefault(id, 0L);
             net.put(id, n);
             names.put(id, m.getName());
+            upiIds.put(id, m.getUpiId());
             plan.getBalances().add(new Balance(id, m.getName(),
                     Money.toRupees(p), Money.toRupees(o), Money.toRupees(n)));
         }
 
         ExactSettler.Result result = ExactSettler.settle(net);
         plan.setPayments(named(result.payments(), names));
+        for (Payment p : plan.getPayments()) {
+            p.setUpiLink(UpiLink.build(upiIds.get(p.getToUser()), p.getToName(), p.getAmount(),
+                    "SplitEase " + group.getName()));
+        }
         plan.setSimplifiedCount(result.payments().size());
         plan.setMethod(result.exactUsed() ? "exact" : "greedy");
         plan.setGreedyCount(result.greedyCount());
