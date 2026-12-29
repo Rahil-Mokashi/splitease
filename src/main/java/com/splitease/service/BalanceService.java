@@ -1,15 +1,14 @@
 package com.splitease.service;
 
-import com.splitease.algo.DebtSimplifier;
+import com.splitease.algo.ExactSettler;
+import com.splitease.algo.SettleTracer;
 import com.splitease.dao.ExpenseDAO;
 import com.splitease.dao.GroupDAO;
 import com.splitease.dao.SettlementDAO;
 import com.splitease.exception.ApiException;
 import com.splitease.model.Balance;
-import com.splitease.model.Expense;
 import com.splitease.model.Payment;
-import com.splitease.model.Settlement;
-import com.splitease.model.Share;
+import com.splitease.model.SettleTrace;
 import com.splitease.model.SettlementPlan;
 import com.splitease.model.User;
 import com.splitease.split.Money;
@@ -54,50 +53,35 @@ public class BalanceService {
                     Money.toRupees(p), Money.toRupees(o), Money.toRupees(n)));
         }
 
-        List<Payment> payments = DebtSimplifier.simplify(net);
-        for (Payment pay : payments) {
-            pay.setFromName(names.get(pay.getFromUser()));
-            pay.setToName(names.get(pay.getToUser()));
-        }
-        plan.setPayments(payments);
-        plan.setSimplifiedCount(payments.size());
-        plan.setPairwiseCount(countPairwiseDebts(groupId));
-        plan.setSettled(payments.isEmpty());
+        ExactSettler.Result result = ExactSettler.settle(net);
+        plan.setPayments(named(result.payments(), names));
+        plan.setSimplifiedCount(result.payments().size());
+        plan.setMethod(result.exactUsed() ? "exact" : "greedy");
+        plan.setGreedyCount(result.greedyCount());
+        plan.setProvenMinimum(result.provenMinimum());
+        plan.setPairwiseCount(directDebts(groupId, names).size());
+        plan.setSettled(result.payments().isEmpty());
         return plan;
     }
 
-    /**
-     * How many payments would be needed WITHOUT simplification: every debtor
-     * pays every person who paid a bill for them (opposite debts between the
-     * same two people are netted). Used to show the benefit of the algorithm.
-     */
-    int countPairwiseDebts(int groupId) {
-        Map<String, Long> owe = new HashMap<>();      // key "a>b" = a owes b (paise)
-        for (Expense e : expenseDAO.findByGroup(groupId)) {
-            for (Share s : e.getShares()) {
-                if (s.getUserId() != e.getPaidBy()) {
-                    owe.merge(s.getUserId() + ">" + e.getPaidBy(), Money.toPaise(s.getAmount()), Long::sum);
-                }
-            }
+    /** The plan as a step-by-step replay, starting from the direct debts between members. */
+    public SettleTrace trace(int groupId) {
+        SettlementPlan plan = buildPlan(groupId);
+        Map<Integer, String> names = new HashMap<>();
+        plan.getBalances().forEach(b -> names.put(b.getUserId(), b.getUserName()));
+        return SettleTracer.trace(plan, directDebts(groupId, names));
+    }
+
+    private List<Payment> directDebts(int groupId, Map<Integer, String> names) {
+        return named(SettleTracer.directDebts(
+                expenseDAO.findByGroup(groupId), settlementDAO.findByGroup(groupId)), names);
+    }
+
+    private static List<Payment> named(List<Payment> payments, Map<Integer, String> names) {
+        for (Payment p : payments) {
+            p.setFromName(names.get(p.getFromUser()));
+            p.setToName(names.get(p.getToUser()));
         }
-        for (Settlement st : settlementDAO.findByGroup(groupId)) {
-            owe.merge(st.getFromUser() + ">" + st.getToUser(), -Money.toPaise(st.getAmount()), Long::sum);
-        }
-        Map<String, Long> pairNet = new HashMap<>();
-        for (Map.Entry<String, Long> e : owe.entrySet()) {
-            String[] ab = e.getKey().split(">");
-            int a = Integer.parseInt(ab[0]);
-            int b = Integer.parseInt(ab[1]);
-            String key = Math.min(a, b) + "-" + Math.max(a, b);
-            long signed = (a < b) ? e.getValue() : -e.getValue();
-            pairNet.merge(key, signed, Long::sum);
-        }
-        int count = 0;
-        for (long v : pairNet.values()) {
-            if (v != 0) {
-                count++;
-            }
-        }
-        return count;
+        return payments;
     }
 }

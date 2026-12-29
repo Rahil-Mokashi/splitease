@@ -6,6 +6,7 @@ import com.splitease.dto.MemberRequest;
 import com.splitease.exception.ApiException;
 import com.splitease.model.Expense;
 import com.splitease.model.Group;
+import com.splitease.model.SettleTrace;
 import com.splitease.model.Settlement;
 import com.splitease.model.SettlementPlan;
 import com.splitease.service.BalanceService;
@@ -85,6 +86,13 @@ public class GroupResource {
     @Path("{id}/balances")
     public SettlementPlan balances(@PathParam("id") int id) {
         return balances.buildPlan(id);
+    }
+
+    /** GET /api/groups/3/settle-trace : the settle-up plan step by step, for Settle-up Replay */
+    @GET
+    @Path("{id}/settle-trace")
+    public SettleTrace settleTrace(@PathParam("id") int id) {
+        return balances.trace(id);
     }
 
     @GET

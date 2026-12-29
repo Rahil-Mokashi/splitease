@@ -23,8 +23,10 @@ import java.util.PriorityQueue;
  * Every round clears at least one person, so the result has at most (n - 1)
  * payments for n members with a non-zero balance. Time: O(n log n).
  *
- * Note: finding the absolute minimum number of payments is NP-hard
- * (Verhoeff, 2004), so this greedy method is the standard practical choice.
+ * The list is short but NOT always the shortest: for the balances
+ * -6, -5, +1, -5, +6, +9 it makes 5 payments where 4 are enough. Finding the
+ * true minimum is NP-hard in general (Verhoeff, 2004); ExactSettler does it for
+ * groups small enough and uses this class for the payments inside each circle.
  */
 public final class DebtSimplifier {
 

@@ -24,6 +24,9 @@ curl -sfI "$BASE/" | grep -i '^content-security-policy'
 echo "== reading"
 call GET /stats 200;               want '.groups == 3 and .expenses == 12'
 call GET /groups/1/balances 200;   want '.simplifiedCount == 4 and (.balances | map(.net) | add | fabs) < 0.001'
+                                   want '.provenMinimum and .method == "greedy" and .greedyCount == 4'
+PAIRS="$(jq .pairwiseCount "$OUT")"
+call GET /groups/1/settle-trace 200; want "(.before | length) == $PAIRS and (.steps | length) == 4"
 call GET /groups/1/export 200;     grep -q 'SETTLE UP' "$OUT"
 
 echo "== errors keep the right status and leak nothing"
