@@ -12,11 +12,12 @@ import java.util.List;
 /** CRUD for table "users". Every query uses PreparedStatement (no SQL injection). */
 public class UserDAO {
 
+    private static volatile boolean upiColumnSeen;
+
     public List<User> findAll() {
-        String sql = "SELECT user_id, name, email, phone FROM users ORDER BY name";
         List<User> list = new ArrayList<>();
         try (Connection con = DBUtil.getConnection();
-             PreparedStatement ps = con.prepareStatement(sql);
+             PreparedStatement ps = con.prepareStatement("SELECT " + columns(con) + " FROM users u ORDER BY u.name");
              ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
                 list.add(map(rs));
@@ -28,9 +29,9 @@ public class UserDAO {
     }
 
     public User findById(int id) {
-        String sql = "SELECT user_id, name, email, phone FROM users WHERE user_id = ?";
         try (Connection con = DBUtil.getConnection();
-             PreparedStatement ps = con.prepareStatement(sql)) {
+             PreparedStatement ps = con.prepareStatement(
+                     "SELECT " + columns(con) + " FROM users u WHERE u.user_id = ?")) {
             ps.setInt(1, id);
             try (ResultSet rs = ps.executeQuery()) {
                 return rs.next() ? map(rs) : null;
@@ -72,8 +73,40 @@ public class UserDAO {
         }
     }
 
-    private User map(ResultSet rs) throws SQLException {
-        return new User(rs.getInt("user_id"), rs.getString("name"),
-                rs.getString("email"), rs.getString("phone"));
+    /** Sets or clears (null) the UPI ID. Returns false if the database has no upi_id column yet. */
+    public boolean updateUpiId(int userId, String upiId) {
+        try (Connection con = DBUtil.getConnection()) {
+            if (!hasUpiColumn(con)) {
+                return false;
+            }
+            try (PreparedStatement ps = con.prepareStatement("UPDATE users SET upi_id = ? WHERE user_id = ?")) {
+                ps.setString(1, upiId);
+                ps.setInt(2, userId);
+                ps.executeUpdate();
+            }
+            return true;
+        } catch (SQLException e) {
+            throw DBUtil.wrap(e);
+        }
+    }
+
+    /** Columns for map(), for a query where users has the alias u. */
+    static String columns(Connection con) throws SQLException {
+        return "u.user_id, u.name, u.email, u.phone, " + (hasUpiColumn(con) ? "u.upi_id" : "NULL") + " AS upi_id";
+    }
+
+    /** A database made before upgrade_v2.sql keeps working; it just has no UPI IDs. */
+    private static boolean hasUpiColumn(Connection con) throws SQLException {
+        if (!upiColumnSeen) {
+            try (ResultSet rs = con.getMetaData().getColumns(con.getCatalog(), null, "users", "upi_id")) {
+                upiColumnSeen = rs.next();
+            }
+        }
+        return upiColumnSeen;
+    }
+
+    static User map(ResultSet rs) throws SQLException {
+        return new User(rs.getInt("user_id"), rs.getString("name"), rs.getString("email"),
+                rs.getString("phone"), rs.getString("upi_id"));
     }
 }

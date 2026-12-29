@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, "upgrade/**"]
   pull_request:
 
 permissions:
@@ -18,5 +18,66 @@ jobs:
           distribution: temurin
           java-version: "17"
           cache: maven
-      - name: Build the WAR
+      - name: Unit tests and WAR
         run: mvn -B package
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SplitEase-war
+          path: target/SplitEase.war
+          retention-days: 7
+
+  # Deploys the WAR on a real GlassFish 7 with MySQL 8, using the default db.properties
+  glassfish:
+    needs: build
+    runs-on: ubuntu-latest
+    env:
+      GLASSFISH: 7.0.25
+      MYSQL_PWD: root
+      FIRST_COMMIT: b46c60674e8bd4d86b7322ece85719917d712c8d
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: actions/download-artifact@v4
+        with:
+          name: SplitEase-war
+          path: target
+      - name: Load the ORIGINAL database, as an existing user has it
+        run: |
+          sudo systemctl start mysql
+          mysql --version
+          git show "$FIRST_COMMIT:database/schema.sql" | mysql -uroot
+          git show "$FIRST_COMMIT:database/sample_data.sql" | mysql -uroot --default-character-set=utf8mb4
+      - name: Start GlassFish and deploy
+        run: |
+          curl -fsSL -o /tmp/glassfish.zip "https://repo1.maven.org/maven2/org/glassfish/main/distributions/glassfish/$GLASSFISH/glassfish-$GLASSFISH.zip"
+          unzip -q /tmp/glassfish.zip -d /tmp
+          /tmp/glassfish7/bin/asadmin start-domain
+          /tmp/glassfish7/bin/asadmin deploy target/SplitEase.war
+      - name: The app works before the upgrade
+        run: |
+          curl -sf http://localhost:8080/SplitEase/api/groups/1/balances | jq -e '.simplifiedCount == 4'
+          curl -s -X PUT -H 'Content-Type: application/json' -d '{"upiId":"a.demo@example"}' \
+            http://localhost:8080/SplitEase/api/users/1/upi | jq -e '.status == 409'
+      - name: Upgrade keeps every row (and can run twice)
+        run: |
+          counts() { mysql -uroot -N splitease -e "SELECT (SELECT COUNT(*) FROM users),(SELECT COUNT(*) FROM expense_groups),(SELECT COUNT(*) FROM group_members),(SELECT COUNT(*) FROM expenses),(SELECT COUNT(*) FROM expense_splits),(SELECT COUNT(*) FROM settlements)"; }
+          before="$(counts)"
+          mysql -uroot < database/upgrade_v2.sql
+          mysql -uroot < database/upgrade_v2.sql
+          echo "before: $before"; echo "after:  $(counts)"
+          [ "$before" = "$(counts)" ]
+      - name: Smoke test on the upgraded database
+        run: .github/smoke.sh
+      - name: Smoke test on a fresh database
+        run: |
+          mysql -uroot < database/schema.sql
+          mysql -uroot --default-character-set=utf8mb4 < database/sample_data.sql
+          .github/smoke.sh
+      - name: Server log
+        if: failure()
+        run: tail -n 200 /tmp/glassfish7/glassfish/domains/domain1/logs/server.log

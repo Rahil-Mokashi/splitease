@@ -1,43 +1,48 @@
 <!DOCTYPE html>
-<html lang="en" ng-app="splitEase">
+<html lang="en" ng-app="splitEase" ng-csp="no-unsafe-eval">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="SplitEase - split group expenses fairly and settle up with the fewest payments">
+    <meta name="description" content="SplitEase - split group expenses fairly and settle up with a short list of payments">
     <title>SplitEase | Group Expense Splitter</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="css/fonts.css">
     <link rel="stylesheet" href="css/style.css">
+    <script src="js/theme.js"></script><!-- before the page is drawn, so the theme never flashes -->
 </head>
 <body>
+    <a class="skip" href="" id="skipLink">Skip to content</a>
+
     <!-- HTML5 semantic header + navigation -->
     <header class="topbar" ng-controller="NavCtrl">
-        <a class="logo" href="#!/"><span class="logo-mark">S</span>SplitEase <small>Group Expense Splitter</small></a>
-        <nav class="nav">
-            <a href="#!/" ng-class="{active: isActive('/')}">Dashboard</a>
-            <a href="#!/people" ng-class="{active: isActive('/people')}">People</a>
+        <a class="logo" href="#!/"><span class="logo-mark" aria-hidden="true">S</span>SplitEase <small>Group Expense Splitter</small></a>
+        <nav class="nav" aria-label="Main">
+            <a href="#!/" ng-class="{active: isActive('/')}" ng-attr-aria-current="{{isActive('/') ? 'page' : undefined}}">Dashboard</a>
+            <a href="#!/people" ng-class="{active: isActive('/people')}" ng-attr-aria-current="{{isActive('/people') ? 'page' : undefined}}">People</a>
         </nav>
         <span class="spacer"></span>
-        <span class="api-chip"><i></i>REST API · GlassFish</span>
+        <button type="button" class="theme-btn" id="themeBtn" aria-pressed="false">Dark theme</button>
     </header>
 
     <!-- AngularJS swaps the current view in here (single-page application) -->
-    <main ng-view></main>
+    <main id="main" tabindex="-1" ng-view></main>
 
-    <!-- jQuery-driven confirm dialog -->
-    <div class="overlay" id="overlay"></div>
-    <div class="modal" id="confirmModal" role="dialog" aria-modal="true">
-        <h3 id="confirmTitle">Are you sure?</h3>
+    <!-- Confirm dialog, driven by jQuery. <dialog> gives Escape, focus trap and focus return -->
+    <dialog class="modal" id="confirmModal" aria-labelledby="confirmTitle" aria-describedby="confirmText">
+        <h2 id="confirmTitle">Are you sure?</h2>
         <p id="confirmText"></p>
         <div class="actions">
-            <button class="btn ghost" id="confirmNo">Cancel</button>
-            <button class="btn accent" id="confirmYes">Delete</button>
+            <button type="button" class="btn ghost" id="confirmNo">Cancel</button>
+            <button type="button" class="btn accent" id="confirmYes">Delete</button>
         </div>
-    </div>
-    <div id="toasts" aria-live="polite"></div>
+    </dialog>
+    <div id="toasts" role="status" aria-live="polite"></div>
 
     <script src="js/lib/jquery.min.js"></script>
     <script src="js/lib/angular.min.js"></script>
     <script src="js/lib/angular-route.min.js"></script>
+    <script src="js/lib/qrcode.js"></script>
     <script src="js/app.js"></script>
+    <script src="js/replay.js"></script>
 </body>
 </html>

@@ -1,0 +1,14 @@
+<!-- Shared by the group and people pages; expects upi.user, upi.value and upi.save() on the scope -->
+<dialog class="modal" show-when="upi.user" aria-labelledby="upiEditTitle">
+    <form name="upiForm" ng-submit="upi.save()" novalidate>
+        <h2 id="upiEditTitle">UPI ID for {{upi.user.name}}</h2>
+        <p>Used only to fill in the payer's UPI app. Leave it empty to remove it.</p>
+        <label class="f" for="upiId">UPI ID</label>
+        <input class="input" id="upiId" ng-model="upi.value" maxlength="91" placeholder="name@bank" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <p class="note">Anyone who can open this SplitEase can see it. Check it with {{upi.user.name.split(' ')[0]}}: a wrong ID sends money to someone else.</p>
+        <div class="actions">
+            <button type="button" class="btn ghost" ng-click="upi.user = null">Cancel</button>
+            <button class="btn">Save</button>
+        </div>
+    </form>
+</dialog>

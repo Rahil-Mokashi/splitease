@@ -5,38 +5,47 @@
             <p>Everyone who can be added to a group.</p>
         </div>
     </div>
-    <div class="grid-2">
+    <div class="grid-2 people">
         <div class="card">
-            <div class="card-head"><h2>All people</h2><span class="hint">{{users.length}} people</span></div>
-            <input class="input" ng-model="q" placeholder="Search by name or e-mail" style="margin-bottom:12px">
-            <table class="tbl">
-                <thead><tr><th>Name</th><th>E-mail</th><th>Phone</th></tr></thead>
-                <tbody>
-                    <tr ng-repeat="u in users | filter:q">
-                        <td><span class="chip" style="box-shadow:none;padding:0"><span class="avatar sm av-{{u.id % 6}}">{{u.name | initials}}</span>{{u.name}}</span></td>
-                        <td>{{u.email}}</td>
-                        <td>{{u.phone || '—'}}</td>
-                    </tr>
-                </tbody>
-            </table>
+            <div class="card-head"><h2>All people</h2><span class="hint" ng-if="users.length">{{users.length}} people</span></div>
+            <div class="state" ng-if="state === 'loading'" role="status">Loading people…</div>
+            <div class="state bad" ng-if="state === 'error'" role="alert">{{error}} <button type="button" class="btn sm ghost" ng-click="load()">Try again</button></div>
+            <div ng-if="state === 'ready'">
+                <input class="input" type="search" ng-if="users.length" ng-model="find.text" aria-label="Search people by name or e-mail" placeholder="Search by name or e-mail">
+                <table class="tbl cards folk" ng-show="shown.length">
+                    <thead><tr><th>Name</th><th>Contact</th><th>UPI ID</th></tr></thead>
+                    <tbody>
+                        <tr ng-repeat="u in (shown = (users | filter:matches))">
+                            <td class="who-cell"><span class="avatar sm av-{{u.id % 6}}" aria-hidden="true">{{u.name | initials}}</span><b>{{u.name}}</b></td>
+                            <td class="contact">{{u.email}}<small ng-if="u.phone">{{u.phone}}</small></td>
+                            <td class="upi">{{u.upiId}} <button type="button" class="link-btn" ng-click="editUpi(u)" aria-label="{{u.upiId ? 'Change' : 'Add'}} UPI ID for {{u.name}}">{{u.upiId ? 'Change' : 'Add'}}<span class="only-phone"> UPI ID</span></button></td>
+                        </tr>
+                    </tbody>
+                </table>
+                <div class="empty" ng-if="users.length && !shown.length">Nobody matches “{{find.text}}”.</div>
+                <div class="empty" ng-if="!users.length">Nobody yet. Add the first person with the form.</div>
+            </div>
         </div>
         <div class="card">
             <div class="card-head"><h2>Add a person</h2></div>
             <form name="uf" ng-submit="addUser()" novalidate>
                 <div class="field">
-                    <label class="f">Full name</label>
-                    <input class="input" name="name" ng-model="nu.name" required minlength="2" maxlength="80" placeholder="e.g. Aditi Kulkarni">
+                    <label class="f" for="uName">Full name</label>
+                    <input class="input" id="uName" name="name" ng-model="nu.name" required minlength="2" maxlength="80" placeholder="e.g. Aditi Kulkarni">
                 </div>
                 <div class="field">
-                    <label class="f">E-mail</label>
-                    <input class="input" type="email" name="email" ng-model="nu.email" required placeholder="name@example.com">
+                    <label class="f" for="uEmail">E-mail</label>
+                    <input class="input" id="uEmail" type="email" name="email" ng-model="nu.email" required maxlength="120" placeholder="name@example.com">
+                    <p class="field-err" ng-if="uf.email.$touched && uf.email.$invalid">Enter an e-mail address such as name@example.com.</p>
                 </div>
                 <div class="field">
-                    <label class="f">Mobile (optional)</label>
-                    <input class="input" name="phone" ng-model="nu.phone" ng-pattern="/^[6-9][0-9]{9}$/" placeholder="10-digit number">
+                    <label class="f" for="uPhone">Mobile (optional)</label>
+                    <input class="input" id="uPhone" name="phone" type="tel" ng-model="nu.phone" ng-pattern="/^[6-9][0-9]{9}$/" placeholder="10-digit number">
+                    <p class="field-err" ng-if="uf.phone.$touched && uf.phone.$invalid">Enter 10 digits, starting with 6, 7, 8 or 9.</p>
                 </div>
                 <button class="btn block" ng-disabled="uf.$invalid">Add person</button>
             </form>
         </div>
     </div>
+    <ng-include src="'views/upi-edit.html'"></ng-include>
 </section>

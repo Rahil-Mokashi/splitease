@@ -10,6 +10,7 @@ public class Payment {
     private int toUser;
     private String toName;
     private BigDecimal amount;
+    private String upiLink;         // null when the receiver has no UPI ID
 
     public Payment() { }
 
@@ -33,4 +34,7 @@ public class Payment {
 
     public BigDecimal getAmount() { return amount; }
     public void setAmount(BigDecimal amount) { this.amount = amount; }
+
+    public String getUpiLink() { return upiLink; }
+    public void setUpiLink(String upiLink) { this.upiLink = upiLink; }
 }

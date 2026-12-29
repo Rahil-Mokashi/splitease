@@ -25,7 +25,6 @@ public class ExpenseDAO {
     public int insert(Expense e, Map<Integer, Long> sharesInPaise) {
         String expSql = "INSERT INTO expenses (group_id, description, amount, paid_by, split_type, category, expense_date) "
                       + "VALUES (?, ?, ?, ?, ?, ?, ?)";
-        String splitSql = "INSERT INTO expense_splits (expense_id, user_id, share_amount) VALUES (?, ?, ?)";
         Connection con = DBUtil.getConnection();
         try {
             con.setAutoCommit(false);
@@ -44,15 +43,7 @@ public class ExpenseDAO {
                     expenseId = keys.getInt(1);
                 }
             }
-            try (PreparedStatement ps = con.prepareStatement(splitSql)) {
-                for (Map.Entry<Integer, Long> s : sharesInPaise.entrySet()) {
-                    ps.setInt(1, expenseId);
-                    ps.setInt(2, s.getKey());
-                    ps.setBigDecimal(3, Money.toRupees(s.getValue()));
-                    ps.addBatch();
-                }
-                ps.executeBatch();
-            }
+            insertShares(con, expenseId, sharesInPaise);
             con.commit();
             return expenseId;
         } catch (SQLException ex) {
@@ -60,6 +51,73 @@ public class ExpenseDAO {
             throw DBUtil.wrap(ex);
         } finally {
             GroupDAO.close(con);
+        }
+    }
+
+    /**
+     * Rewrites a bill and replaces all of its shares in ONE transaction, so balances
+     * never see a new amount with old shares. The group cannot change.
+     * Returns false if the bill does not exist.
+     */
+    public boolean update(Expense e, Map<Integer, Long> sharesInPaise) {
+        String sql = "UPDATE expenses SET description = ?, amount = ?, paid_by = ?, split_type = ?, category = ?, "
+                   + "expense_date = ? WHERE expense_id = ? AND group_id = ?";
+        Connection con = DBUtil.getConnection();
+        try {
+            con.setAutoCommit(false);
+            try (PreparedStatement ps = con.prepareStatement(sql)) {
+                ps.setString(1, e.getDescription());
+                ps.setBigDecimal(2, e.getAmount());
+                ps.setInt(3, e.getPaidBy());
+                ps.setString(4, e.getSplitType());
+                ps.setString(5, e.getCategory());
+                ps.setDate(6, Date.valueOf(e.getExpenseDate()));
+                ps.setInt(7, e.getId());
+                ps.setInt(8, e.getGroupId());
+                if (ps.executeUpdate() == 0) {
+                    con.rollback();
+                    return false;
+                }
+            }
+            try (PreparedStatement ps = con.prepareStatement("DELETE FROM expense_splits WHERE expense_id = ?")) {
+                ps.setInt(1, e.getId());
+                ps.executeUpdate();
+            }
+            insertShares(con, e.getId(), sharesInPaise);
+            con.commit();
+            return true;
+        } catch (SQLException ex) {
+            GroupDAO.rollback(con);
+            throw DBUtil.wrap(ex);
+        } finally {
+            GroupDAO.close(con);
+        }
+    }
+
+    private static void insertShares(Connection con, int expenseId, Map<Integer, Long> sharesInPaise)
+            throws SQLException {
+        String sql = "INSERT INTO expense_splits (expense_id, user_id, share_amount) VALUES (?, ?, ?)";
+        try (PreparedStatement ps = con.prepareStatement(sql)) {
+            for (Map.Entry<Integer, Long> s : sharesInPaise.entrySet()) {
+                ps.setInt(1, expenseId);
+                ps.setInt(2, s.getKey());
+                ps.setBigDecimal(3, Money.toRupees(s.getValue()));
+                ps.addBatch();
+            }
+            ps.executeBatch();
+        }
+    }
+
+    /** The group a bill belongs to, or -1 if the bill does not exist. */
+    public int groupIdOf(int expenseId) {
+        try (Connection con = DBUtil.getConnection();
+             PreparedStatement ps = con.prepareStatement("SELECT group_id FROM expenses WHERE expense_id = ?")) {
+            ps.setInt(1, expenseId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getInt(1) : -1;
+            }
+        } catch (SQLException ex) {
+            throw DBUtil.wrap(ex);
         }
     }
 

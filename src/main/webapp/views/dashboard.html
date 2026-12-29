@@ -2,82 +2,70 @@
     <div class="page-head">
         <div>
             <h1>Dashboard</h1>
-            <p>Track shared expenses across trips, flats and events and settle up with the fewest payments.</p>
+            <p>Shared bills for trips, flats and events, and a short list of payments to square them.</p>
         </div>
-        <button class="btn accent" ng-click="openNewGroup()">+ New group</button>
+        <button type="button" class="btn accent" ng-click="openNewGroup()">+ New group</button>
     </div>
 
-    <!-- Stat cards: filled with jQuery $.getJSON + animated counters -->
-    <div class="stats">
-        <div class="stat feature">
-            <div class="label">Total spent</div>
-            <div class="value">₹<span class="js-count" id="statSpent" data-decimals="0">0</span></div>
-            <div class="sub">across all groups</div>
-        </div>
-        <div class="stat">
-            <div class="label">Groups</div>
-            <div class="value js-count" id="statGroups">0</div>
-            <div class="sub">active groups</div>
-        </div>
-        <div class="stat">
-            <div class="label">Expenses</div>
-            <div class="value js-count" id="statExpenses">0</div>
-            <div class="sub">bills recorded</div>
-        </div>
-        <div class="stat">
-            <div class="label">Settled</div>
-            <div class="value">₹<span class="js-count" id="statSettled">0</span></div>
-            <div class="sub">paid back between members</div>
-        </div>
-    </div>
+    <!-- Totals: filled with jQuery $.getJSON + animated counters -->
+    <dl class="ledger">
+        <div class="lead"><dt>Total spent</dt><dd>₹<span id="statSpent">0</span></dd></div>
+        <div><dt>Paid back</dt><dd>₹<span id="statSettled">0</span></dd></div>
+        <div><dt>Groups</dt><dd id="statGroups">0</dd></div>
+        <div><dt>Bills</dt><dd id="statExpenses">0</dd></div>
+    </dl>
 
-    <div class="card-head"><h2>Your groups</h2><span class="hint">{{groups.length}} groups</span></div>
-    <div class="grid-3">
+    <div class="card-head"><h2>Your groups</h2><span class="hint" ng-if="groups.length">{{groups.length}} {{groups.length === 1 ? 'group' : 'groups'}}</span></div>
+    <div class="state" ng-if="state === 'loading'" role="status">Loading groups…</div>
+    <div class="state bad" ng-if="state === 'error'" role="alert">{{error}} <button type="button" class="btn sm ghost" ng-click="load()">Try again</button></div>
+    <div class="grid-3" ng-if="state === 'ready'">
         <a class="group-card" ng-repeat="g in groups" ng-href="#!/groups/{{g.id}}">
             <div class="gc-top">
-                <div class="group-icon">{{g.name | initials}}</div>
+                <div class="group-icon" aria-hidden="true">{{g.name | initials}}</div>
                 <div>
                     <h3>{{g.name}}</h3>
-                    <span class="hint" style="font-size:12px;color:var(--ink-3)">Created {{g.createdAt}}</span>
+                    <span class="hint">Created {{g.createdAt}}</span>
                 </div>
             </div>
             <p class="desc">{{g.description || 'No description'}}</p>
             <div class="gc-foot">
-                <span><b>{{g.memberCount}}</b> members · <b>{{g.expenseCount}}</b> bills</span>
+                <span><b>{{g.memberCount}}</b> members, <b>{{g.expenseCount}}</b> bills</span>
                 <b>{{g.totalSpent | inr}}</b>
             </div>
         </a>
-        <button class="new-card" ng-click="openNewGroup()">
-            <span><span class="plus">+</span>Create a group</span>
+        <button type="button" class="new-card" ng-click="openNewGroup()">
+            <span><span class="plus" aria-hidden="true">+</span>{{groups.length ? 'Create a group' : 'Create your first group'}}</span>
         </button>
     </div>
 
     <!-- New group form (AngularJS form validation) -->
-    <div class="overlay" style="display:block" ng-if="showNew" ng-click="$parent.showNew=false"></div>
-    <div class="modal" style="display:block" ng-if="showNew">
-        <h3>Create a group</h3>
+    <dialog class="modal" show-when="ui.showNew" aria-labelledby="newGroupTitle">
+        <h2 id="newGroupTitle">Create a group</h2>
         <p>Pick a name and at least two people.</p>
         <form name="gf" ng-submit="createGroup()" novalidate>
             <div class="field">
-                <label class="f">Group name</label>
-                <input class="input" ng-model="newG.name" required minlength="2" maxlength="100" placeholder="e.g. Goa Trip 2026">
+                <label class="f" for="gName">Group name</label>
+                <input class="input" id="gName" ng-model="newG.name" required minlength="2" maxlength="100" placeholder="e.g. Goa Trip 2026">
             </div>
             <div class="field">
-                <label class="f">Description</label>
-                <input class="input" ng-model="newG.description" maxlength="255" placeholder="Optional">
+                <label class="f" for="gDesc">Description</label>
+                <input class="input" id="gDesc" ng-model="newG.description" maxlength="255" placeholder="Optional">
             </div>
-            <label class="f">Members ({{selectedCount()}} selected)</label>
-            <div class="pick">
-                <label class="who-row" ng-repeat="u in users">
-                    <input type="checkbox" ng-model="newG.pick[u.id]">
-                    <span class="avatar sm av-{{u.id % 6}}">{{u.name | initials}}</span>
-                    <span class="nm">{{u.name}}</span>
-                </label>
-            </div>
+            <fieldset>
+                <legend class="f">Members ({{selectedCount()}} selected)</legend>
+                <div class="pick" ng-if="users.length">
+                    <label class="who-row" ng-repeat="u in users">
+                        <input type="checkbox" ng-model="newG.pick[u.id]">
+                        <span class="avatar sm av-{{u.id % 6}}" aria-hidden="true">{{u.name | initials}}</span>
+                        <span class="nm">{{u.name}}</span>
+                    </label>
+                </div>
+                <p class="note" ng-if="users.length < 2">Add people on the People page first.</p>
+            </fieldset>
             <div class="actions">
-                <button type="button" class="btn ghost" ng-click="$parent.showNew=false">Cancel</button>
+                <button type="button" class="btn ghost" ng-click="ui.showNew = false">Cancel</button>
                 <button class="btn" ng-disabled="gf.$invalid || selectedCount() < 2">Create group</button>
             </div>
         </form>
-    </div>
+    </dialog>
 </section>

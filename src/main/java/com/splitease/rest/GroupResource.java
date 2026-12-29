@@ -3,10 +3,13 @@ package com.splitease.rest;
 import com.splitease.dto.ExpenseRequest;
 import com.splitease.dto.GroupRequest;
 import com.splitease.dto.MemberRequest;
+import com.splitease.exception.ApiException;
 import com.splitease.model.Expense;
 import com.splitease.model.Group;
+import com.splitease.model.SettleTrace;
 import com.splitease.model.Settlement;
 import com.splitease.model.SettlementPlan;
+import com.splitease.model.StatementLine;
 import com.splitease.service.BalanceService;
 import com.splitease.service.ExpenseService;
 import com.splitease.service.ExportService;
@@ -60,6 +63,9 @@ public class GroupResource {
     @POST
     @Path("{id}/members")
     public Group addMember(@PathParam("id") int id, MemberRequest req) {
+        if (req == null) {
+            throw ApiException.badRequest("Request body is missing");
+        }
         return groups.addMember(id, req.getUserId());
     }
 
@@ -81,6 +87,20 @@ public class GroupResource {
     @Path("{id}/balances")
     public SettlementPlan balances(@PathParam("id") int id) {
         return balances.buildPlan(id);
+    }
+
+    /** GET /api/groups/3/settle-trace : the settle-up plan step by step, for Settle-up Replay */
+    @GET
+    @Path("{id}/settle-trace")
+    public SettleTrace settleTrace(@PathParam("id") int id) {
+        return balances.trace(id);
+    }
+
+    /** GET /api/groups/3/members/7/statement : why this member has this balance */
+    @GET
+    @Path("{id}/members/{userId}/statement")
+    public List<StatementLine> statement(@PathParam("id") int id, @PathParam("userId") int userId) {
+        return balances.statement(id, userId);
     }
 
     @GET

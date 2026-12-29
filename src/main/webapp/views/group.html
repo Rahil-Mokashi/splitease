@@ -1,145 +1,223 @@
-<section class="page fade-in" ng-show="group">
+<div class="page" ng-if="state !== 'ready'">
+    <div class="state" ng-if="state === 'loading'" role="status">Loading the group…</div>
+    <div class="state bad" ng-if="state === 'error'" role="alert">{{error}}
+        <button type="button" class="btn sm ghost" ng-click="load()">Try again</button> <a href="#!/">Back to the dashboard</a>
+    </div>
+</div>
+
+<section class="page fade-in" ng-if="state === 'ready'">
     <div class="page-head">
         <div>
             <div class="crumb"><a href="#!/">Dashboard</a> / Group</div>
             <h1>{{group.name}}</h1>
-            <p>{{group.description}} · {{group.memberCount}} members · {{group.expenseCount}} bills · <b>{{group.totalSpent | inr}}</b> spent</p>
+            <p><span ng-if="group.description">{{group.description}}. </span>{{group.memberCount}} members, {{group.expenseCount}} bills, <b>{{group.totalSpent | inr}}</b> spent</p>
         </div>
-        <div style="display:flex;gap:10px">
-            <button class="btn ghost" ng-click="exportCsv()">Export CSV</button>
-        </div>
+        <button type="button" class="btn ghost" ng-click="exportCsv()">Export CSV</button>
     </div>
 
-    <div class="chips" style="margin-bottom:22px">
-        <span class="chip" ng-repeat="m in group.members"><span class="avatar sm av-{{m.id % 6}}">{{m.name | initials}}</span>{{m.name}}</span>
-        <span class="chip" ng-if="nonMembers.length" style="padding:4px 6px 4px 12px">
-            <select class="input" style="height:28px;border:0;padding:0 4px;width:auto" ng-model="sel.memberId"
-                    ng-options="u.id as u.name for u in nonMembers">
+    <div class="chips">
+        <span class="chip" ng-repeat="m in group.members"><span class="avatar sm av-{{m.id % 6}}" aria-hidden="true">{{m.name | initials}}</span>{{m.name}}</span>
+        <span class="chip add" ng-if="nonMembers.length">
+            <select class="input" aria-label="Person to add to this group" ng-model="sel.memberId" ng-options="u.id as u.name for u in nonMembers">
                 <option value="">+ Add member</option>
             </select>
-            <button class="btn sm" ng-disabled="!sel.memberId" ng-click="addMember()">Add</button>
+            <button type="button" class="btn sm" ng-disabled="!sel.memberId" ng-click="addMember()">Add</button>
         </span>
     </div>
 
     <div class="grid-2">
-        <!-- LEFT: add expense -->
-        <div class="card">
-            <div class="card-head"><h2>Add an expense</h2><span class="hint">saved through POST /api/groups/{{group.id}}/expenses</span></div>
-            <form name="ef" ng-submit="addExpense()" novalidate>
+        <!-- LEFT: add or edit an expense, then the category breakdown -->
+        <div class="stack">
+        <div class="card" id="expenseCard" ng-class="{editing: ex.id}">
+            <div class="card-head">
+                <h2>{{ex.id ? 'Edit expense' : 'Add an expense'}}</h2>
+                <button type="button" class="link-btn" ng-if="ex.id" ng-click="cancelEdit()">Cancel edit</button>
+            </div>
+            <p class="note" ng-if="ex.wasPercent">This bill was split by percentage. Only the rupee shares are stored, so it opens as exact amounts.</p>
+            <form name="forms.ef" ng-submit="saveExpense()" novalidate>
                 <div class="field">
-                    <label class="f">Description</label>
-                    <input class="input" ng-model="ex.description" required maxlength="150" placeholder="e.g. Dinner at Britto's">
+                    <label class="f" for="exDesc">Description</label>
+                    <input class="input" id="exDesc" ng-model="ex.description" required maxlength="150" placeholder="e.g. Dinner at Britto's">
                 </div>
                 <div class="row-3">
                     <div>
-                        <label class="f">Amount (₹)</label>
-                        <input class="input" type="number" step="0.01" min="0.01" ng-model="ex.amount" required ng-change="recalc()" placeholder="0.00">
+                        <label class="f" for="exAmount">Amount (₹)</label>
+                        <input class="input" id="exAmount" type="number" step="0.01" min="0.01" max="1000000" ng-model="ex.amount" required ng-change="recalc()" placeholder="0.00">
                     </div>
                     <div>
-                        <label class="f">Paid by</label>
-                        <select class="input" ng-model="ex.paidBy" ng-options="m.id as m.name for m in group.members" required></select>
+                        <label class="f" for="exPayer">Paid by</label>
+                        <select class="input" id="exPayer" ng-model="ex.paidBy" ng-options="m.id as m.name for m in group.members" required></select>
                     </div>
                     <div>
-                        <label class="f">Date</label>
-                        <input class="input" type="date" ng-model="ex.date" required>
+                        <label class="f" for="exDate">Date</label>
+                        <input class="input" id="exDate" type="date" ng-model="ex.date" required>
                     </div>
                 </div>
                 <div class="row">
                     <div>
-                        <label class="f">Category</label>
-                        <select class="input" ng-model="ex.category" ng-options="c for c in categories"></select>
+                        <label class="f" for="exCat">Category</label>
+                        <select class="input" id="exCat" ng-model="ex.category" ng-options="c for c in categories"></select>
                     </div>
                     <div>
-                        <label class="f">Split</label>
-                        <div class="seg">
-                            <button type="button" ng-repeat="t in splitTypes" ng-class="{on: ex.splitType==t.key}" ng-click="setType(t.key)">{{t.label}}</button>
+                        <span class="f" id="splitLabel">Split</span>
+                        <div class="seg" role="group" aria-labelledby="splitLabel">
+                            <button type="button" ng-repeat="t in splitTypes" ng-class="{on: ex.splitType==t.key}" aria-pressed="{{ex.splitType==t.key}}" ng-click="setType(t.key)">{{t.label}}</button>
                         </div>
                     </div>
                 </div>
 
                 <div class="who">
                     <div class="who-row" ng-repeat="p in parts" ng-class="{off: !p.on}">
-                        <input type="checkbox" ng-model="p.on" ng-change="recalc()">
-                        <span class="avatar sm av-{{p.id % 6}}">{{p.name | initials}}</span>
-                        <span class="nm">{{p.name}}</span>
-                        <input class="input mini" type="number" step="0.01" min="0" ng-if="ex.splitType!='EQUAL'"
+                        <label class="nm"><input type="checkbox" ng-model="p.on" ng-change="recalc()">
+                            <span class="avatar sm av-{{p.id % 6}}" aria-hidden="true">{{p.name | initials}}</span>
+                            <span>{{p.name}}</span></label>
+                        <input class="input mini" type="number" step="0.01" min="0" ng-if="ex.splitType!='EQUAL'" aria-label="{{ex.splitType=='PERCENT' ? 'Percentage' : 'Rupees'}} for {{p.name}}"
                                ng-disabled="!p.on" ng-model="p.value" ng-change="recalc()" placeholder="{{ex.splitType=='PERCENT' ? '%' : '₹'}}">
-                        <span class="calc">{{p.on ? (p.share | inr) : '—'}}</span>
+                        <span class="calc">{{p.on ? (p.share | inr) : 'not in'}}</span>
                     </div>
                 </div>
-                <div class="split-status" ng-class="{bad: !splitOk}">
-                    <span>{{splitMsg}}</span><span>{{shareTotal | inr}} of {{(ex.amount || 0) | inr}}</span>
+                <div class="split-status" ng-class="{bad: !split.ok}" role="status">
+                    <span>{{split.msg}}</span><span>{{split.total | inr}} of {{(ex.amount || 0) | inr}}</span>
                 </div>
-                <button class="btn block accent" style="margin-top:14px" ng-disabled="ef.$invalid || !splitOk || saving">
-                    {{saving ? 'Saving…' : 'Add expense'}}
+                <button class="btn block accent" ng-disabled="forms.ef.$invalid || !split.ok || saving">
+                    {{saving ? 'Saving…' : (ex.id ? 'Save changes' : 'Add expense')}}
                 </button>
             </form>
+        </div>
+
+            <div class="card" ng-if="expenses.length">
+                <div class="card-head"><h2>Where the money went</h2><span class="hint">{{group.totalSpent | inr}} in total</span></div>
+                <svg class="strip" viewBox="0 0 1000 36" preserveAspectRatio="none" aria-hidden="true">
+                    <rect ng-repeat="c in byCategory" ng-attr-x="{{c.x}}" y="0" ng-attr-width="{{c.w}}" height="36" class="fill {{c.name}}"></rect>
+                </svg>
+                <ul class="cat-list">
+                    <li ng-repeat="c in byCategory"><span class="cat {{c.name}}"><i></i>{{c.name}}</span><b>{{c.total | inr}}</b><span class="hint">{{c.percent}}</span></li>
+                </ul>
+            </div>
         </div>
 
         <!-- RIGHT: balances + settle up -->
         <div class="stack">
             <div class="card">
-                <div class="card-head"><h2>Balances</h2><span class="hint">paid − share ± settlements</span></div>
-                <div class="bal" ng-repeat="b in plan.balances">
-                    <div class="who-cell"><span class="avatar sm av-{{b.userId % 6}}">{{b.userName | initials}}</span>{{b.userName}}</div>
-                    <div class="bar-track">
-                        <div class="bar" ng-class="b.net >= 0 ? 'pos' : 'neg'" ng-style="{width: barWidth(b.net)}"></div>
-                    </div>
-                    <div class="amt" ng-class="b.net > 0 ? 'pos' : (b.net < 0 ? 'neg' : 'zero')">
-                        {{b.net > 0 ? '+' : ''}}{{b.net | inr}}
+                <div class="card-head"><h2>Balances</h2><span class="hint">Select a name to see why</span></div>
+                <button type="button" class="bal" ng-repeat="b in plan.balances" ng-click="openStatement(b)" aria-label="{{b.userName}} {{b.net > 0 ? 'gets back' : (b.net < 0 ? 'owes' : 'is settled')}} {{b.net ? (b.net | inr) : ''}}. Show why">
+                    <span class="who-cell"><span class="avatar sm av-{{b.userId % 6}}">{{b.userName | initials}}</span><span>{{b.userName}}</span></span>
+                    <span class="bar-track"><span class="bar" ng-class="b.net >= 0 ? 'pos' : 'neg'" ng-style="{width: barWidth(b.net)}"></span></span>
+                    <span class="amt" ng-class="b.net > 0 ? 'pos' : (b.net < 0 ? 'neg' : 'zero')">
+                        {{b.net | inr}}
                         <small>{{b.net > 0 ? 'gets back' : (b.net < 0 ? 'owes' : 'settled')}}</small>
-                    </div>
-                </div>
+                    </span>
+                </button>
             </div>
 
             <div class="card">
-                <div class="card-head"><h2>Settle up</h2><span class="hint">greedy min-cash-flow</span></div>
+                <div class="card-head"><h2>Settle up</h2></div>
                 <div class="settle-banner" ng-if="!plan.settled">
                     <span class="big">{{plan.simplifiedCount}}</span>
-                    <span class="txt"><b>payments clear every debt</b><br>instead of {{plan.pairwiseCount}} if everyone paid each other directly</span>
+                    <span class="txt">
+                        <b ng-if="plan.provenMinimum">{{plan.simplifiedCount === 1 ? 'payment clears' : 'payments clear'}} every debt, the fewest possible</b>
+                        <b ng-if="!plan.provenMinimum">payments clear every debt</b>
+                        <span ng-if="plan.pairwiseCount > plan.simplifiedCount">Paying each other directly would take {{plan.pairwiseCount}}.</span>
+                        <span ng-if="plan.method === 'exact'">The quick method alone would take {{plan.greedyCount}}.</span>
+                        <span ng-if="!plan.provenMinimum">A short list of payments: with more than 16 open balances SplitEase does not check for the very fewest.</span>
+                    </span>
                 </div>
                 <div class="pay" ng-repeat="p in plan.payments">
-                    <span class="avatar sm av-{{p.fromUser % 6}}">{{p.fromName | initials}}</span>
-                    <span class="arrow">→</span>
-                    <span class="avatar sm av-{{p.toUser % 6}}">{{p.toName | initials}}</span>
+                    <span class="pair" aria-hidden="true">
+                        <span class="avatar sm av-{{p.fromUser % 6}}">{{p.fromName | initials}}</span><span class="arrow">→</span><span class="avatar sm av-{{p.toUser % 6}}">{{p.toName | initials}}</span>
+                    </span>
                     <span class="names"><b>{{p.fromName}}</b> pays <b>{{p.toName}}</b></span>
                     <span class="money">{{p.amount | inr}}</span>
-                    <button class="btn sm" ng-click="settle(p)">Mark paid</button>
+                    <span class="pay-actions">
+                        <button type="button" class="btn sm ghost" ng-if="p.upiLink" ng-click="openPay(p)" aria-label="Pay {{p.toName}} by UPI">Pay by UPI</button>
+                        <button type="button" class="link-btn" ng-if="!p.upiLink" ng-click="editUpi(p.toUser)" aria-label="Add a UPI ID for {{p.toName}}">Add UPI ID</button>
+                        <button type="button" class="btn sm" ng-click="settle(p)" aria-label="Mark {{p.fromName}} to {{p.toName}} as paid">Mark paid</button>
+                    </span>
                 </div>
-                <div class="all-settled" ng-if="plan.settled">✓ Everyone is settled up</div>
+                <div class="all-settled" ng-if="plan.settled">{{expenses.length ? 'Everyone is settled up.' : 'No bills yet, so nobody owes anything.'}}</div>
             </div>
         </div>
     </div>
 
-    <div class="card" style="margin-top:22px">
-        <div class="card-head"><h2>Expense history</h2><span class="hint">{{expenses.length}} bills</span></div>
-        <table class="tbl" ng-if="expenses.length">
-            <thead><tr><th>Date</th><th>Description</th><th>Paid by</th><th>Split</th><th>Shares</th><th class="num">Amount</th><th></th></tr></thead>
+    <div class="card block">
+        <div class="card-head"><h2>Settle-up Replay</h2><span class="hint">How the plan clears every balance</span></div>
+        <settle-replay trace="trace"></settle-replay>
+    </div>
+
+    <div class="card block">
+        <div class="card-head"><h2>Expense history</h2><span class="hint" ng-if="expenses.length" role="status">{{shown.length === expenses.length ? expenses.length + (expenses.length === 1 ? ' bill' : ' bills') : shown.length + ' of ' + expenses.length + ' bills'}}</span></div>
+        <div class="filters" ng-if="expenses.length" role="search" aria-label="Find a bill">
+            <input class="input" type="search" ng-model="find.text" aria-label="Search descriptions" placeholder="Search descriptions">
+            <select class="input" ng-model="find.category" aria-label="Category" ng-options="c for c in categories"><option value="">All categories</option></select>
+            <select class="input" ng-model="find.payer" aria-label="Paid by" ng-options="m.id as ('Paid by ' + m.name) for m in group.members"><option value="">Paid by anyone</option></select>
+        </div>
+        <table class="tbl cards" ng-show="shown.length">
+            <thead><tr><th>Date</th><th>Description</th><th>Paid by</th><th>Split</th><th>Shares</th><th class="num">Amount</th><th><span class="sr">Actions</span></th></tr></thead>
             <tbody>
-                <tr ng-repeat="e in expenses">
-                    <td style="white-space:nowrap">{{e.expenseDate | date:'dd MMM'}}</td>
+                <tr ng-repeat="e in (shown = (expenses | filter:matches))" ng-class="{current: ex.id === e.id}">
+                    <td class="when">{{e.expenseDate | date:'dd MMM yyyy'}}</td>
                     <td class="desc-cell"><b>{{e.description}}</b><span class="cat {{e.category}}"><i></i>{{e.category}}</span></td>
-                    <td style="white-space:nowrap">{{e.paidByName}}</td>
-                    <td><span class="tag {{e.splitType}}">{{e.splitType}}</span></td>
-                    <td style="font-size:12px;color:var(--ink-2)"><span ng-repeat="s in e.shares">{{s.userName.split(' ')[0]}} {{s.amount | inr}}{{$last ? '' : ' · '}}</span></td>
+                    <td class="payer"><span class="only-phone">Paid by </span>{{e.paidByName}}</td>
+                    <td class="how"><span class="tag {{e.splitType}}">{{splitName(e.splitType)}}</span></td>
+                    <td class="shares"><span ng-repeat="s in e.shares">{{s.userName.split(' ')[0]}} {{s.amount | inr}}{{$last ? '' : ', '}}</span></td>
                     <td class="num"><b>{{e.amount | inr}}</b></td>
-                    <td><button class="link-btn" ng-click="removeExpense(e)" title="Delete">✕</button></td>
+                    <td class="acts">
+                        <button type="button" class="link-btn" ng-click="editExpense(e)" aria-label="Edit {{e.description}}">Edit</button>
+                        <button type="button" class="link-btn danger" ng-click="removeExpense(e)" aria-label="Delete {{e.description}}">Delete</button>
+                    </td>
                 </tr>
             </tbody>
         </table>
         <div class="empty" ng-if="!expenses.length">No expenses yet. Add the first bill above.</div>
+        <div class="empty" ng-if="expenses.length && !shown.length">No bill matches. <button type="button" class="link-btn" ng-click="clearFind()">Clear the filters</button></div>
     </div>
 
-    <div class="card" style="margin-top:22px" ng-if="settlements.length">
+    <div class="card block" ng-if="settlements.length">
         <div class="card-head"><h2>Payments recorded</h2><span class="hint">{{settlements.length}} recorded</span></div>
-        <table class="tbl">
-            <thead><tr><th>When</th><th>From</th><th>To</th><th>Note</th><th class="num">Amount</th></tr></thead>
+        <table class="tbl cards">
+            <thead><tr><th>When</th><th>Payment</th><th>Note</th><th class="num">Amount</th></tr></thead>
             <tbody>
                 <tr ng-repeat="s in settlements">
-                    <td>{{s.settledAt}}</td><td>{{s.fromName}}</td><td>{{s.toName}}</td>
-                    <td style="color:var(--ink-2)">{{s.note}}</td><td class="num"><b>{{s.amount | inr}}</b></td>
+                    <td class="when">{{s.settledAt}}</td>
+                    <td class="desc-cell"><b>{{s.fromName}} paid {{s.toName}}</b></td>
+                    <td class="shares">{{s.note}}</td>
+                    <td class="num"><b>{{s.amount | inr}}</b></td>
                 </tr>
             </tbody>
         </table>
     </div>
 </section>
+
+<!-- Why does this person have this balance? -->
+<dialog class="modal wide" show-when="why.member" aria-labelledby="whyTitle">
+    <h2 id="whyTitle">{{why.member.userName}} {{why.member.net > 0 ? 'gets back ' : (why.member.net < 0 ? 'owes ' : 'is settled up')}}{{why.member.net ? (why.member.net | inr) : ''}}</h2>
+    <p>Every bill and payment behind that number, oldest first.</p>
+    <div class="scroll" tabindex="0" role="region" aria-label="Statement">
+        <table class="tbl stmt" ng-if="why.lines.length">
+            <thead><tr><th>What</th><th class="num">Paid</th><th class="num">Share</th><th class="num">Balance</th></tr></thead>
+            <tbody>
+                <tr ng-repeat="l in why.lines">
+                    <td><b>{{l.description}}</b><small>{{l.date | date:'dd MMM yyyy'}}</small></td>
+                    <td class="num">{{l.paid ? (l.paid | inr) : '–'}}</td>
+                    <td class="num">{{l.share ? (l.share | inr) : '–'}}</td>
+                    <td class="num"><b class="amt" ng-class="l.balance > 0 ? 'pos' : (l.balance < 0 ? 'neg' : 'zero')">{{l.balance > 0 ? '+' : (l.balance < 0 ? '−' : '')}}{{l.balance | inr}}</b></td>
+                </tr>
+            </tbody>
+        </table>
+        <div class="empty" ng-if="why.lines && !why.lines.length">No bill or payment includes {{why.member.userName}} yet.</div>
+    </div>
+    <p class="note">For a payment, “Paid” is money handed over and “Share” is money received. Plus means gets back, minus means owes.</p>
+    <div class="actions"><button type="button" class="btn" ng-click="why.member = null">Close</button></div>
+</dialog>
+
+<!-- UPI hand-off: opens the payer's own app, nothing more -->
+<dialog class="modal" show-when="pay.p" aria-labelledby="payTitle">
+    <h2 id="payTitle">{{pay.p.fromName}} pays {{pay.p.toName}} {{pay.p.amount | inr}}</h2>
+    <p>Scan with a UPI app, or open one on this phone. The details are filled in; check the name before you pay.</p>
+    <qr-code text="pay.p.upiLink" label="QR code with the UPI payment details"></qr-code>
+    <p class="upi-id">{{pay.upiId}} <button type="button" class="link-btn" ng-click="editUpi(pay.p.toUser)">Change</button></p>
+    <a class="btn block accent" ng-href="{{pay.p.upiLink}}">Open UPI app</a>
+    <p class="note">SplitEase does not move money and cannot see whether the payment went through. Once it has, press “Mark paid” here to update the balances.</p>
+    <div class="actions"><button type="button" class="btn ghost" ng-click="pay.p = null">Close</button></div>
+</dialog>
+<ng-include src="'views/upi-edit.html'"></ng-include>

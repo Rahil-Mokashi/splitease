@@ -1,10 +1,12 @@
 package com.splitease.rest;
 
+import com.splitease.dto.UpiRequest;
 import com.splitease.model.User;
 import com.splitease.service.UserService;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
+import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
@@ -36,5 +38,12 @@ public class UserResource {
     @POST
     public User create(User user) {
         return service.createUser(user);
+    }
+
+    /** PUT /api/users/5/upi  {"upiId":"name@bank"} */
+    @PUT
+    @Path("{id}/upi")
+    public User setUpi(@PathParam("id") int id, UpiRequest req) {
+        return service.setUpiId(id, req);
     }
 }

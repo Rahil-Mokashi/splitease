@@ -1,6 +1,7 @@
 package com.splitease.service;
 
 import com.splitease.dao.UserDAO;
+import com.splitease.dto.UpiRequest;
 import com.splitease.exception.ApiException;
 import com.splitease.model.User;
 import java.util.List;
@@ -37,7 +38,7 @@ public class UserService {
         if (name.length() < 2 || name.length() > 80) {
             throw ApiException.badRequest("Name must be 2 to 80 characters");
         }
-        if (!EMAIL.matcher(email).matches()) {
+        if (email.length() > 120 || !EMAIL.matcher(email).matches()) {
             throw ApiException.badRequest("Enter a valid e-mail address");
         }
         if (!phone.isEmpty() && !PHONE.matcher(phone).matches()) {
@@ -49,7 +50,24 @@ public class UserService {
         u.setName(name);
         u.setEmail(email.toLowerCase());
         u.setPhone(phone.isEmpty() ? null : phone);
+        u.setUpiId(null);                 // set separately, through PUT /users/{id}/upi
         return userDAO.insert(u);
+    }
+
+    /** Sets the UPI ID used to pre-fill the payer's UPI app; an empty value removes it. */
+    public User setUpiId(int id, UpiRequest req) {
+        getUser(id);
+        if (req == null) {
+            throw ApiException.badRequest("Request body is missing");
+        }
+        String upiId = trim(req.getUpiId());
+        if (!upiId.isEmpty() && !UpiLink.isValidId(upiId)) {
+            throw ApiException.badRequest("Enter a valid UPI ID, for example name@bank");
+        }
+        if (!userDAO.updateUpiId(id, upiId.isEmpty() ? null : upiId)) {
+            throw ApiException.conflict("Run database/upgrade_v2.sql once to store UPI IDs");
+        }
+        return getUser(id);
     }
 
     static String trim(String s) {

@@ -51,10 +51,18 @@ public class ExportService {
         return sb.toString();
     }
 
-    private static String csv(String s) {
-        if (s == null) {
+    /**
+     * Quotes a TEXT cell. A leading = + - @ (or tab / return) would make a spreadsheet run
+     * the cell as a formula, so such text gets a leading apostrophe. Numeric columns are
+     * written directly and must not come through here: "-50.00" is a number, not text.
+     */
+    static String csv(String s) {
+        if (s == null || s.isEmpty()) {
             return "";
         }
-        return (s.contains(",") || s.contains("\"")) ? '"' + s.replace("\"", "\"\"") + '"' : s;
+        if ("=+-@\t\r".indexOf(s.charAt(0)) >= 0) {
+            s = "'" + s;
+        }
+        return (s.contains(",") || s.contains("\"") || s.contains("\n") || s.contains("\r")) ? '"' + s.replace("\"", "\"\"") + '"' : s;
     }
 }

@@ -13,6 +13,12 @@ public class SettlementPlan {
     /** Payments needed after simplification (always &lt;= members - 1). */
     private int simplifiedCount;
     private boolean settled;
+    /** "greedy" or "exact": which algorithm produced the payments shown. */
+    private String method;
+    /** Payments the greedy method alone would need. */
+    private int greedyCount;
+    /** True when no plan with fewer payments exists. */
+    private boolean provenMinimum;
 
     public SettlementPlan() { }
 
@@ -30,4 +36,13 @@ public class SettlementPlan {
 
     public boolean isSettled() { return settled; }
     public void setSettled(boolean settled) { this.settled = settled; }
+
+    public String getMethod() { return method; }
+    public void setMethod(String method) { this.method = method; }
+
+    public int getGreedyCount() { return greedyCount; }
+    public void setGreedyCount(int greedyCount) { this.greedyCount = greedyCount; }
+
+    public boolean isProvenMinimum() { return provenMinimum; }
+    public void setProvenMinimum(boolean provenMinimum) { this.provenMinimum = provenMinimum; }
 }
