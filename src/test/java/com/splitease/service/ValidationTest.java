@@ -8,6 +8,8 @@ import com.splitease.dto.ParticipantInput;
 import com.splitease.exception.ApiException;
 import com.splitease.model.Expense;
 import com.splitease.model.Settlement;
+import com.splitease.model.Share;
+import com.splitease.model.StatementLine;
 import java.math.BigDecimal;
 import java.util.Collections;
 import java.util.List;
@@ -90,6 +92,35 @@ public class ValidationTest {
         Settlement self = payment("5", null);
         self.setToUser(1);
         badPayment(self);
+    }
+
+    @Test
+    public void statementEndsAtTheNetBalance() {
+        Expense dinner = new Expense();
+        dinner.setDescription("Dinner");
+        dinner.setAmount(new BigDecimal("90.00"));
+        dinner.setPaidBy(1);
+        dinner.setExpenseDate("2026-10-03");
+        dinner.getShares().add(new Share(1, "A", new BigDecimal("45.00")));
+        dinner.getShares().add(new Share(2, "B", new BigDecimal("45.00")));
+        Expense cab = new Expense();
+        cab.setDescription("Cab");
+        cab.setAmount(new BigDecimal("30.00"));
+        cab.setPaidBy(2);
+        cab.setExpenseDate("2026-10-01");
+        cab.getShares().add(new Share(1, "A", new BigDecimal("30.00")));
+        Settlement s = payment("10.00", null);
+        s.setFromUser(2);
+        s.setToUser(1);
+        s.setFromName("B");
+        s.setSettledOn("2026-10-02");
+
+        List<StatementLine> lines = BalanceService.statementLines(1, List.of(dinner, cab), List.of(s));
+        assertEquals(List.of("Cab", "Received from B", "Dinner"),
+                lines.stream().map(StatementLine::getDescription).toList());
+        assertEquals(List.of("-30.00", "-40.00", "5.00"),
+                lines.stream().map(l -> l.getBalance().toString()).toList());
+        assertEquals(0, BalanceService.statementLines(3, List.of(dinner, cab), List.of(s)).size());
     }
 
     @Test

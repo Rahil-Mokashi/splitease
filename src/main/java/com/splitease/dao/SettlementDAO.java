@@ -34,7 +34,7 @@ public class SettlementDAO {
 
     public List<Settlement> findByGroup(int groupId) {
         String sql = "SELECT s.settlement_id, s.group_id, s.from_user, f.name, s.to_user, t.name, s.amount, s.note, "
-                   + " DATE_FORMAT(s.settled_at, '%d %b %Y, %h:%i %p') "
+                   + " DATE_FORMAT(s.settled_at, '%d %b %Y, %h:%i %p'), DATE_FORMAT(s.settled_at, '%Y-%m-%d') "
                    + "FROM settlements s JOIN users f ON f.user_id = s.from_user JOIN users t ON t.user_id = s.to_user "
                    + "WHERE s.group_id = ? ORDER BY s.settled_at DESC, s.settlement_id DESC";
         List<Settlement> list = new ArrayList<>();
@@ -53,6 +53,7 @@ public class SettlementDAO {
                     s.setAmount(rs.getBigDecimal(7));
                     s.setNote(rs.getString(8));
                     s.setSettledAt(rs.getString(9));
+                    s.setSettledOn(rs.getString(10));
                     list.add(s);
                 }
             }

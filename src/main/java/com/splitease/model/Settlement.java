@@ -14,6 +14,7 @@ public class Settlement {
     private BigDecimal amount;
     private String note;
     private String settledAt;
+    private String settledOn;       // the same day as yyyy-MM-dd, for sorting
 
     public Settlement() { }
 
@@ -43,4 +44,7 @@ public class Settlement {
 
     public String getSettledAt() { return settledAt; }
     public void setSettledAt(String settledAt) { this.settledAt = settledAt; }
+
+    public String getSettledOn() { return settledOn; }
+    public void setSettledOn(String settledOn) { this.settledOn = settledOn; }
 }

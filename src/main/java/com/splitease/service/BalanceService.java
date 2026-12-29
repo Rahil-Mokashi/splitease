@@ -7,11 +7,18 @@ import com.splitease.dao.GroupDAO;
 import com.splitease.dao.SettlementDAO;
 import com.splitease.exception.ApiException;
 import com.splitease.model.Balance;
+import com.splitease.model.Expense;
 import com.splitease.model.Payment;
+import com.splitease.model.Settlement;
 import com.splitease.model.SettleTrace;
+import com.splitease.model.Share;
+import com.splitease.model.StatementLine;
 import com.splitease.model.SettlementPlan;
 import com.splitease.model.User;
 import com.splitease.split.Money;
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -70,6 +77,53 @@ public class BalanceService {
         Map<Integer, String> names = new HashMap<>();
         plan.getBalances().forEach(b -> names.put(b.getUserId(), b.getUserName()));
         return SettleTracer.trace(plan, directDebts(groupId, names));
+    }
+
+    /** Every bill and payment behind one member's balance, oldest first. */
+    public List<StatementLine> statement(int groupId, int userId) {
+        if (groupDAO.findById(groupId) == null) {
+            throw ApiException.notFound("Group " + groupId + " not found");
+        }
+        if (!groupDAO.isMember(groupId, userId)) {
+            throw ApiException.notFound("User " + userId + " is not a member of this group");
+        }
+        return statementLines(userId, expenseDAO.findByGroup(groupId), settlementDAO.findByGroup(groupId));
+    }
+
+    /** The running balance of the last line equals the member's net balance. */
+    static List<StatementLine> statementLines(int userId, List<Expense> expenses, List<Settlement> settlements) {
+        List<StatementLine> lines = new ArrayList<>();
+        for (int i = expenses.size() - 1; i >= 0; i--) {              // the lists arrive newest first
+            Expense e = expenses.get(i);
+            BigDecimal share = Money.toRupees(0);
+            for (Share s : e.getShares()) {
+                if (s.getUserId() == userId) {
+                    share = share.add(s.getAmount());
+                }
+            }
+            boolean payer = e.getPaidBy() == userId;
+            if (payer || share.signum() > 0) {
+                lines.add(new StatementLine(e.getExpenseDate(), "BILL", e.getDescription(),
+                        payer ? e.getAmount() : Money.toRupees(0), share));
+            }
+        }
+        for (int i = settlements.size() - 1; i >= 0; i--) {
+            Settlement s = settlements.get(i);
+            if (s.getFromUser() == userId) {
+                lines.add(new StatementLine(s.getSettledOn(), "PAYMENT", "Paid " + s.getToName(),
+                        s.getAmount(), Money.toRupees(0)));
+            } else if (s.getToUser() == userId) {
+                lines.add(new StatementLine(s.getSettledOn(), "PAYMENT", "Received from " + s.getFromName(),
+                        Money.toRupees(0), s.getAmount()));
+            }
+        }
+        lines.sort(Comparator.comparing(StatementLine::getDate));      // stable: bills before payments
+        BigDecimal balance = Money.toRupees(0);
+        for (StatementLine line : lines) {
+            balance = balance.add(line.getPaid()).subtract(line.getShare());
+            line.setBalance(balance);
+        }
+        return lines;
     }
 
     private List<Payment> directDebts(int groupId, Map<Integer, String> names) {

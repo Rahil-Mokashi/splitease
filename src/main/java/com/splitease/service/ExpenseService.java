@@ -39,6 +39,21 @@ public class ExpenseService {
         return reload(groupId, id);
     }
 
+    /** Same rules as adding a bill. The bill stays in its group. */
+    public Expense updateExpense(int expenseId, ExpenseRequest req) {
+        int groupId = expenseDAO.groupIdOf(expenseId);
+        if (groupId < 0) {
+            throw ApiException.notFound("Expense " + expenseId + " not found");
+        }
+        Expense e = validate(req);
+        e.setId(expenseId);
+        e.setGroupId(groupId);
+        if (!expenseDAO.update(e, splitForGroup(e, req))) {      // deleted by someone else meanwhile
+            throw ApiException.notFound("Expense " + expenseId + " not found");
+        }
+        return reload(groupId, expenseId);
+    }
+
     /** Payer and participants must be group members; then the chosen strategy divides the bill. */
     private Map<Integer, Long> splitForGroup(Expense e, ExpenseRequest req) {
         groupService.requireMember(e.getGroupId(), e.getPaidBy(), "Payer");
