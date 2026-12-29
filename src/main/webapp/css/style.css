@@ -246,6 +246,9 @@ label.nm { display: flex; align-items: center; gap: 10px; cursor: pointer; }
 }
 .bal:hover { background: var(--sunk); }
 .who-cell { display: flex; align-items: center; gap: 10px; font-weight: 600; min-width: 0; }
+/* A long name without spaces breaks instead of running over the amount or off the phone screen */
+.chip, .who-cell span, .who-row .nm, .pay .names, .replay-side, .modal, .page-head p { overflow-wrap: anywhere; }
+.who-cell .avatar, .who-row .avatar { overflow-wrap: normal; }
 .bar-track { position: relative; height: 10px; background: var(--sunk); border-radius: 999px; }
 .bal:hover .bar-track { background: var(--card); }
 .bar-track::after { content: ""; position: absolute; left: calc(50% - 1px); top: -3px; bottom: -3px; width: 2px; background: var(--ink-3); }
