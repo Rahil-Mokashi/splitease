@@ -19,6 +19,7 @@ want() { jq -e "$1" "$OUT" > /dev/null || { echo "failed check: $1"; cat "$OUT";
 
 echo "== pages and headers"
 curl -sf "$BASE/" | grep -q 'ng-app="splitEase"'
+for f in js/app.js js/replay.js js/theme.js js/lib/qrcode.js views/group.html views/replay.html views/upi-edit.html; do curl -sf -o /dev/null "$BASE/$f"; done
 curl -sfI "$BASE/" | grep -i '^content-security-policy'
 
 echo "== reading"

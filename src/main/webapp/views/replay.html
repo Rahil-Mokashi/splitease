@@ -1,0 +1,30 @@
+<div class="empty" ng-show="trace && !trace.steps.length">
+    <b>Nothing to replay.</b> Everyone here is settled up.
+</div>
+<div class="replay" ng-show="trace.steps.length">
+    <svg class="ring" viewBox="0 0 600 430" role="img"></svg>
+    <div class="replay-side">
+        <p class="replay-count">{{step === 0 ? 'Before' : 'Payment ' + step + ' of ' + trace.steps.length}}</p>
+        <p class="replay-say" aria-live="polite">{{sentence}}</p>
+        <div class="replay-controls" role="group" aria-label="Replay controls">
+            <button type="button" class="btn ghost" ng-click="go(step - 1)" ng-disabled="step === 0">Back</button>
+            <button type="button" class="btn" ng-if="!reduced" ng-click="play()">{{playing ? 'Pause' : (step >= trace.steps.length ? 'Replay' : 'Play')}}</button>
+            <button type="button" class="btn ghost" ng-click="go(step + 1)" ng-disabled="step >= trace.steps.length">Next</button>
+        </div>
+        <ol class="replay-steps">
+            <li ng-repeat="s in trace.steps" ng-class="{on: $index === step - 1, past: $index < step - 1}">
+                <button type="button" ng-click="go($index + 1)" ng-attr-aria-current="{{$index === step - 1 ? 'step' : undefined}}">
+                    <i class="circle-dot c{{(s.circle - 1) % 4 + 1}}" ng-if="trace.circleCount > 1" aria-hidden="true"></i>
+                    <span class="sr" ng-if="trace.circleCount > 1">Circle {{s.circle}}:</span>
+                    {{trace.sentences[$index]}}
+                </button>
+            </li>
+        </ol>
+        <p class="note" ng-if="trace.circleCount > 1">
+            The balances fall into {{trace.circleCount}} separate circles that each add up to zero, shown here in different colours.
+            Nobody has to pay outside their own circle, and each separate circle saves one payment.
+        </p>
+        <p class="note" ng-if="crowded">With this many people the ring shows initials only; the list has every name.</p>
+        <p class="note">Each payment goes from the person who owes the most to the person who is owed the most{{trace.circleCount > 1 && trace.method === 'exact' ? ', within a circle' : ''}}.</p>
+    </div>
+</div>
